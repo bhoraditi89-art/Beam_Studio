@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BeamStudio — SFD, BMD, Deflection & Section Design</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: 320px; min-width: 320px; background: #1e293b; padding: 16px 18px; overflow-y: auto; border-right: 1px solid #334155; }
+  .main { flex: 1; padding: 16px 22px; overflow-y: auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 2px; color: #38bdf8; }
+  h2 { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin: 14px 0 6px; border-bottom: 1px solid #334155; padding-bottom: 3px; }
+  label { display: flex; justify-content: space-between; font-size: 0.8rem; margin: 6px 0 2px; color: #cbd5e1; }
+  input[type=range], select { width: 100%; margin-bottom: 3px; accent-color: #38bdf8; }
+  select { background: #0f172a; color: #f8fafc; border: 1px solid #475569; padding: 5px 6px; border-radius: 6px; }
+  .btn { width: 100%; margin-top: 12px; padding: 9px 12px; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.82rem; }
+  .btn:hover { background: #0369a1; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
+  .card { background: #1e293b; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; }
+  .card .lbl { font-size: 0.7rem; color: #94a3b8; }
+  .card .val { font-size: 1.06rem; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .badge { font-size: 0.68rem; font-weight: 600; margin-top: 3px; display: inline-block; padding: 1px 6px; border-radius: 4px; }
+  .pass { background: rgba(34,197,94,0.2); color: #4ade80; }
+  .fail { background: rgba(239,68,68,0.2); color: #f87171; }
+  .grid-top { display: grid; grid-template-columns: 1fr 240px; gap: 12px; margin-bottom: 10px; }
+  canvas { width: 100%; height: 145px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; display: block; }
+  #cSec { height: 120px; }
+  .plot-box { margin-bottom: 10px; }
+  .plot-title { font-size: 0.76rem; font-weight: 600; color: #cbd5e1; margin: 0 0 4px; }
+  .sec-info { font-size: 0.73rem; color: #94a3b8; margin-top: 6px; line-height: 1.45; }
+  .sec-info b { color: #e2e8f0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <h1>BeamStudio</h1>
+  <div style="font-size:0.73rem;color:#94a3b8;margin-bottom:6px;">Offline Structural Analysis & Design</div>
+
+  <h2>1. Beam & Material</h2>
+  <label>Support Condition</label>
+  <select id="type">
+    <option value="ss">Simply Supported</option>
+    <option value="cant">Cantilever (Fixed Left)</option>
+  </select>
+  <label>Span L (m) <span id="vL">6.0</span></label>
+  <input type="range" id="L" min="2" max="15" step="0.5" value="6">
+
+  <label>Material (E / Yield)</label>
+  <select id="mat">
+    <option value="200,250">Steel Fe415/A36 (200 GPa | 250 MPa)</option>
+    <option value="25,25">Concrete M25 (25 GPa | 25 MPa)</option>
+    <option value="27.39,30">Concrete M30 (27.4 GPa | 30 MPa)</option>
+    <option value="69,240">Aluminum 6061 (69 GPa | 240 MPa)</option>
+    <option value="12,35">Timber (12 GPa | 35 MPa)</option>
+  </select>
+
+  <h2>2. Cross-Section</h2>
+  <label>Shape</label>
+  <select id="shape">
+    <option value="rect">Rectangular</option>
+    <option value="i">I-Section</option>
+    <option value="t">T-Section</option>
+    <option value="circ">Circular</option>
+  </select>
+
+  <div id="p-rect">
+    <label>Width b (mm) <span id="vb">250</span></label>
+    <input type="range" id="b" min="80" max="600" step="10" value="250">
+    <label>Depth d (mm) <span id="vd">400</span></label>
+    <input type="range" id="d" min="120" max="900" step="10" value="400">
+  </div>
+  <div id="p-circ" class="hidden">
+    <label>Diameter D (mm) <span id="vD">350</span></label>
+    <input type="range" id="D" min="100" max="900" step="10" value="350">
+  </div>
+  <div id="p-flange" class="hidden">
+    <label>Flange Width b<sub>f</sub> (mm) <span id="vbf">220</span></label>
+    <input type="range" id="bf" min="80" max="500" step="10" value="220">
+    <label>Flange Thick. t<sub>f</sub> (mm) <span id="vtf">25</span></label>
+    <input type="range" id="tf" min="10" max="100" step="5" value="25">
+    <label>Web Height h<sub>w</sub> (mm) <span id="vhw">300</span></label>
+    <input type="range" id="hw" min="100" max="700" step="10" value="300">
+    <label>Web Thick. t<sub>w</sub> (mm) <span id="vtw">16</span></label>
+    <input type="range" id="tw" min="8" max="80" step="2" value="16">
+  </div>
+
+  <h2>3. Applied Loads</h2>
+  <label>Point Load P (kN) <span id="vP">40</span></label>
+  <input type="range" id="P" min="0" max="200" step="5" value="40">
+  <label>Point Load Pos a (m) <span id="va">3.0</span></label>
+  <input type="range" id="a" min="0.2" max="6" step="0.1" value="3.0">
+
+  <label>UDL w (kN/m) <span id="vw">12</span></label>
+  <input type="range" id="w" min="0" max="80" step="2" value="12">
+  <label>UDL Start x<sub>1</sub> (m) <span id="vx1">0.0</span></label>
+  <input type="range" id="x1" min="0" max="6" step="0.1" value="0">
+  <label>UDL End x<sub>2</sub> (m) <span id="vx2">6.0</span></label>
+  <input type="range" id="x2" min="0" max="6" step="0.1" value="6">
+
+  <label>Triangular UVL Peak (kN/m) <span id="vuvl">0</span></label>
+  <input type="range" id="uvl" min="0" max="80" step="2" value="0">
+
+  <button class="btn" id="btnCsv">⬇ Export Station Data (CSV)</button>
+</div>
+
+<div class="main">
+  <div class="kpis">
+    <div class="card"><div class="lbl">Reaction R<sub>A</sub></div><div class="val" id="kRA">-</div></div>
+    <div class="card"><div class="lbl" id="lRB">Reaction R<sub>B</sub></div><div class="val" id="kRB">-</div></div>
+    <div class="card"><div class="lbl">Max |Moment|</div><div class="val" id="kM">-</div></div>
+    <div class="card">
+      <div class="lbl">Max Deflection</div>
+      <div class="val" id="kY">-</div>
+      <span class="badge pass" id="bY">L/250</span>
+    </div>
+    <div class="card">
+      <div class="lbl">Max Bending Stress</div>
+      <div class="val" id="kS">-</div>
+      <span class="badge pass" id="bS">Safe</span>
+    </div>
+  </div>
+
+  <div class="grid-top">
+    <div class="plot-box">
+      <div class="plot-title">Shear Force Diagram — SFD (kN)</div>
+      <canvas id="cV"></canvas>
+    </div>
+    <div class="card" style="padding:10px;">
+      <div class="plot-title" style="text-align:center;">Cross-Section Profile</div>
+      <canvas id="cSec"></canvas>
+      <div class="sec-info" id="secInfo">-</div>
+    </div>
+  </div>
+
+  <div class="plot-box">
+    <div class="plot-title">Bending Moment Diagram — BMD (kN·m)</div>
+    <canvas id="cM"></canvas>
+  </div>
+  <div class="plot-box">
+    <div class="plot-title">Deflection Curve (mm)</div>
+    <canvas id="cY"></canvas>
+  </div>
+</div>
+
+<script>
+const ids = ["type","L","mat","shape","b","d","D","bf","tf","hw","tw","P","a","w","x1","x2","uvl"];
+ids.forEach(id => document.getElementById(id).addEventListener("input", update));
+window.addEventListener("resize", update);
+
+let lastRows = [];
+
+document.getElementById("btnCsv").addEventListener("click", () => {
+  if (!lastRows.length) return;
+  const header = "x (m),Shear V (kN),Moment M (kN-m),Deflection y (mm)\n";
+  const body = lastRows.map(r => r.join(",")).join("\n");
+  const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "beamstudio_results.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+function toggleSectionInputs(shape) {
+  document.getElementById("p-rect").classList.toggle("hidden", shape !== "rect");
+  document.getElementById("p-circ").classList.toggle("hidden", shape !== "circ");
+  document.getElementById("p-flange").classList.toggle("hidden", shape !== "i" && shape !== "t");
+}
+
+function getSectionProps(shape) {
+  if (shape === "rect") {
+    const b = parseFloat(document.getElementById("b").value) / 1000;
+    const d = parseFloat(document.getElementById("d").value) / 1000;
+    document.getElementById("vb").textContent = (b*1000).toFixed(0);
+    document.getElementById("vd").textContent = (d*1000).toFixed(0);
+    return { A: b*d, I: (b*d**3)/12, yBar: d/2, cMax: d/2, dims: {b, d} };
+  }
+  if (shape === "circ") {
+    const D = parseFloat(document.getElementById("D").value) / 1000;
+    document.getElementById("vD").textContent = (D*1000).toFixed(0);
+    return { A: Math.PI*D*D/4, I: Math.PI*(D**4)/64, yBar: D/2, cMax: D/2, dims: {D} };
+  }
+  const bf = parseFloat(document.getElementById("bf").value) / 1000;
+  const tf = parseFloat(document.getElementById("tf").value) / 1000;
+  const hw = parseFloat(document.getElementById("hw").value) / 1000;
+  const tw = parseFloat(document.getElementById("tw").value) / 1000;
+  document.getElementById("vbf").textContent = (bf*1000).toFixed(0);
+  document.getElementById("vtf").textContent = (tf*1000).toFixed(0);
+  document.getElementById("vhw").textContent = (hw*1000).toFixed(0);
+  document.getElementById("vtw").textContent = (tw*1000).toFixed(0);
+
+  if (shape === "i") {
+    const h = hw + 2*tf;
+    const A = 2*bf*tf + hw*tw;
+    const I = 2*((bf*tf**3)/12 + bf*tf*((hw/2 + tf/2)**2)) + (tw*hw**3)/12;
+    return { A, I, yBar: h/2, cMax: h/2, dims: {bf, tf, hw, tw, h} };
+  } else {
+    const h = hw + tf;
+    const A1 = hw*tw, y1 = hw/2;
+    const A2 = bf*tf, y2 = hw + tf/2;
+    const A = A1 + A2;
+    const yBar = (A1*y1 + A2*y2) / A;
+    const I1 = (tw*hw**3)/12 + A1*((yBar - y1)**2);
+    const I2 = (bf*tf**3)/12 + A2*((yBar - y2)**2);
+    return { A, I: I1 + I2, yBar, cMax: Math.max(yBar, h - yBar), dims: {bf, tf, hw, tw, h} };
+  }
+}
+
+function drawSection(shape, props) {
+  const c = document.getElementById("cSec");
+  const W = c.clientWidth || 220, H = c.clientHeight || 120;
+  c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  const { dims, yBar } = props;
+  const maxDim = shape === "rect" ? Math.max(dims.b, dims.d) : shape === "circ" ? dims.D : Math.max(dims.bf, dims.h);
+  const scale = (Math.min(W, H) * 0.78) / maxDim;
+  const totalH = shape === "rect" ? dims.d : shape === "circ" ? dims.D : dims.h;
+  const baseX = W / 2, baseY = H / 2 + (totalH * scale) / 2;
+
+  ctx.fillStyle = "rgba(56,189,248,0.45)";
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 1.6;
+
+  if (shape === "rect") {
+    const w = dims.b * scale, h = dims.d * scale;
+    ctx.fillRect(baseX - w/2, baseY - h, w, h); ctx.strokeRect(baseX - w/2, baseY - h, w, h);
+  } else if (shape === "circ") {
+    const r = (dims.D / 2) * scale;
+    ctx.beginPath(); ctx.arc(baseX, baseY - r, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  } else if (shape === "i") {
+    const bf = dims.bf*scale, tf = dims.tf*scale, hw = dims.hw*scale, tw = dims.tw*scale;
+    ctx.fillRect(baseX - bf/2, baseY - tf, bf, tf); ctx.strokeRect(baseX - bf/2, baseY - tf, bf, tf);
+    ctx.fillRect(baseX - tw/2, baseY - tf - hw, tw, hw); ctx.strokeRect(baseX - tw/2, baseY - tf - hw, tw, hw);
+    ctx.fillRect(baseX - bf/2, baseY - 2*tf - hw, bf, tf); ctx.strokeRect(baseX - bf/2, baseY - 2*tf - hw, bf, tf);
+  } else {
+    const bf = dims.bf*scale, tf = dims.tf*scale, hw = dims.hw*scale, tw = dims.tw*scale;
+    ctx.fillRect(baseX - tw/2, baseY - hw, tw, hw); ctx.strokeRect(baseX - tw/2, baseY - hw, tw, hw);
+    ctx.fillRect(baseX - bf/2, baseY - hw - tf, bf, tf); ctx.strokeRect(baseX - bf/2, baseY - hw - tf, bf, tf);
+  }
+
+  const naY = baseY - yBar * scale;
+  ctx.setLineDash([4, 3]); ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(baseX - W*0.42, naY); ctx.lineTo(baseX + W*0.42, naY); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawPlot(canvasId, xs, ys, color, fill) {
+  const c = document.getElementById(canvasId);
+  const W = c.clientWidth || 700, H = c.clientHeight || 145;
+  c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  const pad = 34;
+  const maxAbs = Math.max(1e-6, ...ys.map(Math.abs)) * 1.15;
+  const toX = x => pad + (x / xs[xs.length - 1]) * (W - 2 * pad);
+  const toY = y => H / 2 - (y / maxAbs) * (H / 2 - 18);
+
+  ctx.strokeStyle = "#475569"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad, H/2); ctx.lineTo(W - pad, H/2); ctx.stroke();
+
+  ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.moveTo(toX(xs[0]), H/2);
+  xs.forEach((x, i) => ctx.lineTo(toX(x), toY(ys[i])));
+  ctx.lineTo(toX(xs[xs.length - 1]), H/2); ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  xs.forEach((x, i) => i === 0 ? ctx.moveTo(toX(x), toY(ys[i])) : ctx.lineTo(toX(x), toY(ys[i])));
+  ctx.stroke();
+
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "11px system-ui";
+  ctx.fillText("max: " + Math.max(...ys).toFixed(2), pad + 4, 14);
+  ctx.fillText("min: " + Math.min(...ys).toFixed(2), pad + 4, H - 6);
+}
+
+function update() {
+  const type = document.getElementById("type").value;
+  const L = parseFloat(document.getElementById("L").value);
+  ["a","x1","x2"].forEach(id => {
+    const el = document.getElementById(id);
+    el.max = L;
+    if (parseFloat(el.value) > L) el.value = L;
+  });
+
+  const [E_gpa, yield_mpa] = document.getElementById("mat").value.split(",").map(Number);
+  const E = E_gpa * 1e9;
+  const shape = document.getElementById("shape").value;
+  toggleSectionInputs(shape);
+
+  const sec = getSectionProps(shape);
+  const Z = sec.I / sec.cMax;
+  const EI = E * sec.I;
+
+  const P = parseFloat(document.getElementById("P").value) * 1000;
+  const a = parseFloat(document.getElementById("a").value);
+  const w = parseFloat(document.getElementById("w").value) * 1000;
+  const x1 = parseFloat(document.getElementById("x1").value);
+  const x2 = Math.max(x1, parseFloat(document.getElementById("x2").value));
+  const uvl = parseFloat(document.getElementById("uvl").value) * 1000;
+
+  document.getElementById("vL").textContent = L.toFixed(1);
+  document.getElementById("vP").textContent = (P/1000).toFixed(0);
+  document.getElementById("va").textContent = a.toFixed(1);
+  document.getElementById("vw").textContent = (w/1000).toFixed(0);
+  document.getElementById("vx1").textContent = x1.toFixed(1);
+  document.getElementById("vx2").textContent = x2.toFixed(1);
+  document.getElementById("vuvl").textContent = (uvl/1000).toFixed(0);
+
+  // Universal numerical solver (trapezoidal integration)
+  const N = 400;
+  const dx = L / N;
+  const xs = [], q = [];
+  for (let i = 0; i <= N; i++) {
+    const x = i * dx;
+    xs.push(x);
+    let qi = 0;
+    if (x >= x1 && x <= x2) qi += w;
+    qi += uvl * (x / L);
+    q.push(qi);
+  }
+
+  let totalQ = 0, momentQ = 0;
+  for (let i = 0; i < N; i++) {
+    const avgQ = 0.5 * (q[i] + q[i+1]);
+    const avgX = 0.5 * (xs[i] + xs[i+1]);
+    totalQ += avgQ * dx;
+    momentQ += avgQ * avgX * dx;
+  }
+
+  let RA = 0, RB = 0, Mfix = 0;
+  if (type === "ss") {
+    RB = (P * a + momentQ) / L;
+    RA = (P + totalQ) - RB;
+    document.getElementById("lRB").innerHTML = "Reaction R<sub>B</sub>";
+    document.getElementById("kRB").textContent = (RB/1000).toFixed(2) + " kN";
+  } else {
+    RA = P + totalQ;
+    Mfix = -(P * a + momentQ);
+    document.getElementById("lRB").innerHTML = "Fixed Moment M<sub>A</sub>";
+    document.getElementById("kRB").textContent = (Mfix/1000).toFixed(2) + " kN·m";
+  }
+
+  const V = new Array(N + 1).fill(0);
+  const M = new Array(N + 1).fill(0);
+  let cumQ = 0, cumM = 0;
+  for (let i = 0; i <= N; i++) {
+    const x = xs[i];
+    if (i > 0) {
+      const avgQ = 0.5 * (q[i-1] + q[i]);
+      cumQ += avgQ * dx;
+      cumM += cumQ * dx;
+    }
+    V[i] = (RA - cumQ - (x >= a ? P : 0)) / 1000;
+    M[i] = ((type === "ss" ? 0 : Mfix) + RA * x - cumM - (x >= a ? P * (x - a) : 0)) / 1000;
+  }
+
+  // Double integration of M/EI for Deflection
+  const thetaRaw = new Array(N + 1).fill(0);
+  const yRaw = new Array(N + 1).fill(0);
+  for (let i = 1; i <= N; i++) {
+    const k0 = (M[i-1] * 1000) / EI;
+    const k1 = (M[i] * 1000) / EI;
+    thetaRaw[i] = thetaRaw[i-1] + 0.5 * (k0 + k1) * dx;
+    yRaw[i] = yRaw[i-1] + 0.5 * (thetaRaw[i-1] + thetaRaw[i]) * dx;
+  }
+
+  const Y = new Array(N + 1).fill(0);
+  if (type === "ss") {
+    const C1 = -yRaw[N] / L;
+    for (let i = 0; i <= N; i++) Y[i] = (yRaw[i] + C1 * xs[i]) * 1000;
+  } else {
+    for (let i = 0; i <= N; i++) Y[i] = yRaw[i] * 1000;
+  }
+
+  lastRows = xs.map((x, i) => [x.toFixed(4), V[i].toFixed(3), M[i].toFixed(3), Y[i].toFixed(4)]);
+
+  const maxV = Math.max(...V.map(Math.abs));
+  const maxM = Math.max(...M.map(Math.abs));
+  const maxY = Math.max(...Y.map(Math.abs));
+  const limit250 = (L * 1000) / 250;
+  const sigmaMPa = (maxM * 1000) / Z / 1e6;
+  const tauMPa = (maxV * 1000) / sec.A / 1e6;
+
+  document.getElementById("kRA").textContent = (RA/1000).toFixed(2) + " kN";
+  document.getElementById("kM").textContent = maxM.toFixed(2) + " kN·m";
+  document.getElementById("kY").textContent = maxY.toFixed(2) + " mm";
+  document.getElementById("kS").textContent = sigmaMPa.toFixed(1) + " MPa";
+
+  const bY = document.getElementById("bY");
+  bY.textContent = maxY <= limit250 ? `PASS ≤ ${limit250.toFixed(1)} mm` : `FAIL > ${limit250.toFixed(1)} mm`;
+  bY.className = "badge " + (maxY <= limit250 ? "pass" : "fail");
+
+  const bS = document.getElementById("bS");
+  bS.textContent = sigmaMPa <= yield_mpa ? `SAFE ≤ ${yield_mpa} MPa` : `FAIL > ${yield_mpa} MPa`;
+  bS.className = "badge " + (sigmaMPa <= yield_mpa ? "pass" : "fail");
+
+  document.getElementById("secInfo").innerHTML =
+    `<b>A:</b> ${(sec.A*1e6).toFixed(0)} mm² &nbsp;|&nbsp; <b>ȳ:</b> ${(sec.yBar*1000).toFixed(1)} mm<br>` +
+    `<b>I:</b> ${(sec.I*1e12).toExponential(2)} mm⁴ &nbsp;|&nbsp; <b>Z:</b> ${(Z*1e9).toExponential(2)} mm³<br>` +
+    `<b>Avg τ:</b> ${tauMPa.toFixed(2)} MPa`;
+
+  drawSection(shape, sec);
+  drawPlot("cV", xs, V, "#22c55e", "rgba(34,197,94,0.22)");
+  drawPlot("cM", xs, M, "#f97316", "rgba(249,115,22,0.22)");
+  drawPlot("cY", xs, Y, "#a855f7", "rgba(168,85,247,0.22)");
+}
+update();
+</script>
+</body>
+</html>
